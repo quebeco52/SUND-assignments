@@ -1,29 +1,24 @@
 {
-  "name": "sund-assignments",
+  "name": "sundsgarden-api-testing",
   "version": "1.0.0",
-  "description": "",
-  "homepage": "https://github.com/quebeco52/SUND-assignments#readme",
-  "bugs": {
-    "url": "https://github.com/quebeco52/SUND-assignments/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/quebeco52/SUND-assignments.git"
-  },
-  "license": "MIT",
-  "author": "",
+  "private": true,
   "type": "module",
-  "main": "index.js",
   "scripts": {
-    "start": "node --import ./instrument.js index.js",
-    "dev": "node --watch --import ./instrument.js index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "tsx watch src/server.ts",
+    "test": "vitest",
+    "test:run": "vitest run tests"
   },
   "dependencies": {
-    "@sentry/node": "^11.11.0",
-    "dotenv": "^18.0.5",
-    "express": "^5.2.1",
-    "pg": "^8.23.1",
-    "sequelize": "^6.37.8"
+    "express": "^5.1.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/supertest": "^6.0.0",
+    "supertest": "^7.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
   }
 }

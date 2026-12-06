@@ -1,290 +1,382 @@
-# Assignment: End-to-End Tests for Three Sundsgården APIs
+# Authentication with Auth0 and Express
 
-## Getting started
+**Video:** [Auth0 + Express tutorial](https://www.youtube.com/watch?v=G4wGxFOBovg)
 
-In the video we tested the employees API together. Now it's your turn. You get three new Sundsgården APIs, and your job is to write end-to-end tests that prove they follow the rules in this document. The rules in this document are the **spec** (specification): when the code and the spec disagree, the spec wins.
+**Starter repo:** [github.com/mvdgragt/BEDCourse/tree/week14/auth0](https://github.com/mvdgragt/BEDCourse/tree/week14/auth0)
 
-There are 9 tasks: 3 easy, 3 medium and 3 hard. Do them in order: each level builds on the one before.
+In the previous lesson you logged users in with **Firebase**. This lesson you do the same with **Auth0**, but in a different way. With Firebase, the **frontend** handled the login and sent a token to the backend. With Auth0 in this project, the **backend** handles the whole login, using the `express-openid-connect` package.
 
-| Level  | API            | Code              | Your tests               |
-| ------ | -------------- | ----------------- | ------------------------ |
-| Easy   | Menu           | `src/menu.ts`     | `tests/menu.test.ts`     |
-| Medium | Table bookings | `src/bookings.ts` | `tests/bookings.test.ts` |
-| Hard   | Staff shifts   | `src/shifts.ts`   | `tests/shifts.test.ts`   |
+Think of a festival. With Firebase, you carry your ticket (the token) and show it at every gate. With Auth0, you show your ticket once at the entrance. Then you get a **wristband** (a session cookie). After that, the staff only look at your wristband.
 
-**Setup**
+**How this app works**
 
-1. Unzip the starter project and open it in VS Code.
-2. Run `npm install`.
-3. Run `npm test`. You should see 1 test passing and 10 marked as _todo_.
-4. Optional: run `npm run dev` and explore the APIs in Insomnia on `http://localhost:4000`.
+1. You click **Login** in the frontend. It sends you to `http://localhost:3000/login`, and Auth0 does the rest.
+2. After login, Auth0 sends you back to the app. The backend saves your **session** in a cookie.
+3. The `/profile` route in the backend is protected with `requiresAuth()`. It returns the logged-in user's data.
+4. The frontend calls the backend to get that data.
 
-The test files already have a `describe` block for every task and a few `it.todo(...)` lines to get you going. Replace each `it.todo` with a real test, and add more tests of your own.
+So there is no Firebase token and no `Bearer` header this time. Auth0 and Express handle the session together.
 
-**Rules for every test you write**
+---
 
-- Use a fresh app for every test (`beforeEach` is already set up for you).
-- Follow **AAA**: Arrange, Act, Assert.
-- Check the **status code** _and_ the **body**, not just one of them.
-- For every happy path, write at least one unhappy path.
-- Give each test a name that describes the behaviour, e.g. `'rejects a negative price with 400'`.
-- Don't change the code in `src/` (except in task H3).
+## Learning goals
 
-## Easy: the Menu API
+After this assignment you can:
 
-The restaurant's menu. You can read it, filter it and add new dishes.
+- Explain the difference between token-based login (Firebase) and session-based login (Auth0 with Express)
+- Protect an Express route with `requiresAuth()`
+- Read the logged-in user's data from `req.oidc.user`
+- Send the session cookie from React with `axios` and `withCredentials: true`
+- Show different content in the UI depending on the login state
 
-**Endpoints**
+---
 
-| Method | Path            | What it does                           | Success |
-| ------ | --------------- | -------------------------------------- | ------- |
-| GET    | `/api/menu`     | List dishes (optional filters, see E3) | 200     |
-| GET    | `/api/menu/:id` | Get one dish                           | 200     |
-| POST   | `/api/menu`     | Add a dish                             | 201     |
+## Before you start
 
-**Rules for a new dish**
+1. Finish the Firebase homework first. This assignment uses the same ideas.
+2. **Create a new branch called `week14/auth0`** and do all your homework on that branch:
 
-- `name`: text, required. Spaces around it are trimmed, and only-spaces counts as empty.
-- `price`: a whole number of kronor, above 0 and at most 1000.
-- `category`: `STARTER`, `MAIN` or `DESSERT`.
-- `vegetarian`: `true` or `false`. Optional; if left out, it becomes `false`.
-- Invalid data gives **400** with `issues` naming each wrong field. An unknown id gives **404**.
+   ```bash
+   git checkout -b week14/auth0
+   ```
 
-**Starting data**
+4. Add your own Auth0 settings to the backend `.env`, like in the video.
+5. Start the backend and the client. Check that **Login** works and that the profile page shows your name and picture.
 
-| id  | name                | price | category | vegetarian |
-| --- | ------------------- | ----- | -------- | ---------- |
-| 1   | Toast Skagen        | 145   | STARTER  | false      |
-| 2   | Grilled Arctic Char | 295   | MAIN     | false      |
-| 3   | Mushroom Risotto    | 245   | MAIN     | true       |
-| 4   | Cloudberry Parfait  | 125   | DESSERT  | true       |
+### What you must do
 
-### E1 · Read the menu
+Only the **Easy** level is compulsory, and you choose **one** of its two exercises. **Medium** and **Challenging** are optional. Try them if you have time and want to learn more.
 
-The first test is already written for you as an example.
+---
 
-- [ ] `GET /api/menu` returns 4 dishes that match `DishSchema` (done for you)
-- [ ] `GET /api/menu/4` returns the Cloudberry Parfait
-- [ ] Unknown ids give 404: try `99`, `abc` and `0`
+## Easy (compulsory: choose one)
 
-### E2 · Add a dish
+Choose **one** of these two exercises. You only need to do one.
 
-- [ ] A valid dish gets **201**, id 5, and `vegetarian: false` when you leave it out
-- [ ] After adding, the list has 5 dishes
-- [ ] 400 for a negative price, a price sent as text (`"210"`), a price with decimals, and an unknown category
-- [ ] 400 for a name that is only spaces
-- [ ] Check that `issues` names the right field each time
+### Exercise 1: Improve the profile page
 
-### E3 · Filter the menu
+The `Profile` component already gets the user's name and picture with `axios`, and shows them. Now you make it better.
 
-Filters are sent as a **query string**: `/api/menu?category=MAIN&vegetarian=true`.
+1. Show the user's **email address** under their name. Look at the `/profile` response (in the console or the Network tab) to see all the data you get.
+2. The profile picture has a bug. Its `borderRadius` is `"50"`, but it should be `"50%"`. Fix it, so the picture is a circle.
+3. Add a **Log out** button that goes to `http://localhost:3000/logout`.
+4. Right now the page shows the plain text "Loading ...". Make it friendlier with a **loading skeleton**: for example a grey box with inline styles, where the picture and name will be.
 
-- [ ] `?category=MAIN` returns only main courses (how many?)
-- [ ] `?vegetarian=true` returns only vegetarian dishes
-- [ ] Both filters together
-- [ ] A filter that matches nothing returns **200 with an empty list**, not 404
-- [ ] An invalid filter (`?category=SNACK` or `?vegetarian=yes`) gives 400
+> **Hint:** In the backend, the user comes from `req.oidc.user`. Auth0 sends standard OpenID Connect fields, like `given_name`, `family_name`, `name`, `email` and `picture`.
 
-**Hint:** with Supertest, you can also write `request(app).get('/api/menu').query({ category: 'MAIN' })`.
 
-## Medium: the Table Bookings API
+### Exercise 2: Add a new protected route
 
-Guests book a table for a date and time. Now there are **business rules**: rules about how the restaurant works, not just about data types.
+The backend has a `/secure-data` route that is commented out. Turn it back on, protect it with Auth0, and use it in the frontend.
 
-**Endpoints**
+1. In `backend/index.js`, remove the comments around the `/secure-data` route. Replace `verifyToken` (from the Firebase version) with `requiresAuth()`, in the same way as the `/profile` route:
 
-| Method | Path                            | What it does                         | Success |
-| ------ | ------------------------------- | ------------------------------------ | ------- |
-| GET    | `/api/bookings?date=2026-12-24` | List bookings (date filter optional) | 200     |
-| GET    | `/api/bookings/:id`             | Get one booking                      | 200     |
-| POST   | `/api/bookings`                 | Make a booking                       | 201     |
-| PATCH  | `/api/bookings/:id`             | Change party size, time and/or table | 200     |
-| POST   | `/api/bookings/:id/cancel`      | Cancel a booking                     | 200     |
-
-**Rules**
+   ```js
+   app.get("/secure-data", requiresAuth(), (req, res) => {
+     res.json({
+       message: "This is protected data",
+       user: req.oidc.user,
+     });
+   });
+   ```
 
-- `guestName`: text, required.
-- `partySize`: whole number from **1 to 8**.
-- `date`: `YYYY-MM-DD`, and it must be a real date.
-- `time`: one of the three seatings, `17:00`, `19:00` or `21:00`.
-- `tableId`: whole number from **1 to 5**.
-- New bookings get `status: "CONFIRMED"`.
-- **No double bookings:** a table can only have one CONFIRMED booking per date and time, otherwise you get **409 Conflict**. Cancelled bookings don't count.
-- **PATCH** may only change `partySize`, `time` and `tableId`; any other field is ignored. An empty body gives 400. A cancelled booking can't be changed (409).
-- Cancelling an already cancelled booking gives 409.
-- Invalid data gives 400 with `issues`, and an unknown id gives 404.
-
-**Starting data**
-
-| id  | guestName | partySize | date       | time  | tableId | status    |
-| --- | --------- | --------- | ---------- | ----- | ------- | --------- |
-| 1   | Andersson | 4         | 2026-12-24 | 19:00 | 2       | CONFIRMED |
-| 2   | Lind      | 2         | 2026-12-24 | 17:00 | 1       | CONFIRMED |
-| 3   | Nilsson   | 6         | 2026-12-31 | 21:00 | 5       | CANCELLED |
-
-### M1 · Make a booking, and test the edges
-
-New jargon: **boundary value testing**. Bugs love to hide at the edges of a rule. If the rule is "1 to 8 guests", test 0, 1, 8 and 9: two values that should pass and two that should fail.
-
-- [ ] A valid booking gets 201, id 4 and status CONFIRMED, and matches `BookingSchema`
-- [ ] Boundary values for `partySize`: 0, 1, 8 and 9
-- [ ] Boundary values for `tableId`
-- [ ] 400 for an impossible date (`2026-13-40`), a wrong date format (`24/12/2026`) and a time that isn't a seating (`18:00`)
-- [ ] `GET /api/bookings?date=2026-12-24` returns only the bookings on that day
-
-**Tip:** `it.each` runs the same test with different data, so you don't have to copy-paste:
-
-```ts
-it.each([
-  [0, 400],
-  [1, 201],
-  [8, 201],
-  [9, 400],
-])("partySize %i gives %i", async (partySize, expected) => {
-  await request(app)
-    .post("/api/bookings")
-    .send({ ...booking, partySize })
-    .expect(expected);
-});
-```
+2. In `Profile.jsx`, add a **Fetch secure data** button. It calls the route with `axios` and `withCredentials: true`, in the same way as the profile fetch:
 
-### M2 · Double bookings and cancelling
+   ```js
+   const response = await axios.get("http://localhost:3000/secure-data", {
+     withCredentials: true,
+   });
+   ```
 
-- [ ] Booking Andersson's table at the same date and time gives 409
-- [ ] The same table at a different time is fine
-- [ ] Nilsson's slot (cancelled) can be booked again
-- [ ] Journey: cancel Andersson, then book the free slot. The second booking should succeed.
-- [ ] Cancelling twice gives 409; cancelling an unknown id gives 404
+3. When you click the button, show the `message` from the response on the page.
+4. Test both cases:
+   - Logged in: you see the message.
+   - Logged out: you don't get the data. Open the **Network** tab and look at what happens to the request.
 
-### M3 · Change a booking with PATCH
+> **Hint:** `req.oidc.user` in `/secure-data` works just like in `/profile`. You don't need any extra setup.
 
-**PATCH** means "change only what I send". **PUT** would mean "replace everything".
+> **Good to know:** When you are logged out, `requiresAuth()` doesn't answer with a 401. It **redirects** you to the Auth0 login page (status 302). That works for a page in the browser. But for an `axios` call it gives an error, because `axios` can't open a login page. So use a `try/catch` around your `axios` call.
 
-- [ ] Changing only `partySize` keeps every other field the same (check the whole body)
-- [ ] The change is really saved: a GET afterwards shows it
-- [ ] Moving into a slot that's taken gives 409, **and nothing changes** (check with a GET)
-- [ ] A booking doesn't conflict with itself (changing only the party size works)
-- [ ] An empty body gives 400; `partySize: 20` gives 400
-- [ ] Trying to change `guestName` doesn't change it
-- [ ] Changing a cancelled booking gives 409; an unknown id gives 404
-
-## Hard: the Staff Shifts API
+---
 
-The manager posts shifts, staff claim them, and the manager marks them as done. This API has **users**, **permissions** and a **life cycle**.
-
-**Who are you? Two headers on every request**
-
-| Header      | Value                             |
-| ----------- | --------------------------------- |
-| `x-role`    | `ADMIN` or `STAFF`                |
-| `x-user-id` | A positive whole number, e.g. `4` |
-
-This is a simplified login, good enough for practice. In real apps you'd use a session or a token.
-
-**401 vs 403, the difference that matters**
-
-- **401 Unauthorized**: "I don't know who you are." Headers are missing or wrong.
-- **403 Forbidden**: "I know who you are, but you're not allowed to do this."
-
-Like a hotel: no keycard is 401; a guest keycard on the staff room door is 403.
-
-**Endpoints**
-
-| Method | Path                                     | Who              | What it does                    | Success |
-| ------ | ---------------------------------------- | ---------------- | ------------------------------- | ------- |
-| GET    | `/api/shifts?status=OPEN&page=1&limit=5` | Anyone logged in | List shifts, one page at a time | 200     |
-| GET    | `/api/shifts/:id`                        | Anyone logged in | Get one shift                   | 200     |
-| POST   | `/api/shifts`                            | ADMIN            | Create a shift                  | 201     |
-| POST   | `/api/shifts/:id/claim`                  | STAFF            | Take an open shift              | 200     |
-| POST   | `/api/shifts/:id/complete`               | ADMIN            | Mark a shift as done            | 200     |
-| DELETE | `/api/shifts/:id`                        | ADMIN            | Delete an open shift            | 204     |
-
-**Rules (the spec)**
-
-- A shift has `date` (`YYYY-MM-DD`), `start` and `end` (`HH:MM`), and `position` (`WAITER`, `RUNNER` or `HEAD_WAITER`).
-- `end` must be **after** `start`. Equal times are not allowed.
-- **Life cycle:** a new shift is `OPEN` → claiming makes it `ASSIGNED` (with `assignedTo` = your user id) → completing makes it `COMPLETED`. Any other move gives **409**.
-- Only `OPEN` shifts can be deleted.
-- A staff member can't have two shifts on the same date (409).
-- **Pagination:** the list returns `{ data, page, limit, total }`. `page` starts at **1**, `limit` defaults to **5** (max 20), shifts come in id order, and `total` is the number of shifts **that match the filter**.
-- Authentication is checked first: no valid headers means 401, even if the shift doesn't exist.
-
-**Starting data**
-
-| id  | date       | start–end   | position    | status    | assignedTo |
-| --- | ---------- | ----------- | ----------- | --------- | ---------- |
-| 1   | 2026-12-24 | 16:00–23:00 | WAITER      | OPEN      | –          |
-| 2   | 2026-12-24 | 16:00–23:00 | RUNNER      | ASSIGNED  | 2          |
-| 3   | 2026-12-24 | 11:00–16:00 | HEAD_WAITER | OPEN      | –          |
-| 4   | 2026-12-25 | 12:00–20:00 | WAITER      | OPEN      | –          |
-| 5   | 2026-12-25 | 12:00–20:00 | RUNNER      | COMPLETED | 3          |
-| 6   | 2026-12-31 | 17:00–23:59 | WAITER      | OPEN      | –          |
-| 7   | 2026-12-31 | 17:00–23:59 | RUNNER      | OPEN      | –          |
-
-The test file gives you two helpers: `.set(admin)` and `.set(staff(4))`.
-
-### H1 · Who is allowed to do what?
-
-Build a **permission matrix**: every protected endpoint, tested as ADMIN and as STAFF. Use `it.each` so the whole matrix is one readable table.
-
-- [ ] 401 for: no headers, an unknown role (`CHEF`), a missing user id, and a user id that isn't a number
-- [ ] For every ADMIN-only endpoint: STAFF gets 403, ADMIN succeeds
-- [ ] For claim: ADMIN gets 403, STAFF succeeds
-- [ ] 401 comes before 404: no headers on shift 99 is still 401
-
-### H2 · The shift life cycle
-
-Think of a shift as a **state machine**: it can only move along the arrows OPEN → ASSIGNED → COMPLETED.
-
-- [ ] Journey: ADMIN creates a shift, STAFF claims it, ADMIN completes it. Check `status` and `assignedTo` at every step, and check the new shift against `ShiftSchema`.
-- [ ] Race: two staff members claim the same shift. The first wins; the second gets 409.
-- [ ] Same-day rule: user 2 already works on 2026-12-24, so claiming shift 1 gives 409, but claiming shift 4 (another day) works.
-- [ ] Illegal moves give 409: completing an OPEN shift, completing a COMPLETED shift, claiming a COMPLETED shift, deleting an ASSIGNED shift
-- [ ] After deleting a shift, GET gives 404
-
-### H3 · Bug hunt
-
-The Shifts API has **at least two bugs**. Your job is to find them with tests.
-
-1. Write tests for the list endpoint (pagination, filters, `total`) and for creating shifts, based **only on the spec above**. Don't read `src/shifts.ts` first!
-2. A failing test means you found a bug, as long as your test matches the spec. Double-check that before you blame the code.
-3. For each bug: leave the failing test in place, then fix the bug in `src/shifts.ts` and watch the test turn green.
-4. In your README, write one sentence per bug: what was wrong and how you fixed it.
-
-- [ ] Tests for page 1, page 2, `limit`, the `status` filter and `total`, checked against `ShiftPageSchema`
-- [ ] Tests for the start/end rule
-- [ ] Every bug found, fixed and explained
-
-## Cheat sheet
-
-```ts
-// Send a request
-await request(app).get('/api/menu/1')
-await request(app).get('/api/menu').query({ category: 'MAIN' })
-await request(app).post('/api/menu').send({ name: 'Soup', price: 95, category: 'STARTER' })
-await request(app).patch('/api/bookings/2').send({ partySize: 5 })
-await request(app).post('/api/shifts/1/claim').set(staff(4))
-
-// Quick status check (fails the test if the status is different)
-await request(app).delete('/api/shifts/3').set(admin).expect(204)
-
-// Assertions you'll use a lot
-expect(res.status).toBe(201)
-expect(res.body).toEqual({ id: 5, ... })          // exactly this
-expect(res.body).toMatchObject({ status: 'OPEN' }) // at least this
-expect(res.body).toHaveLength(2)
-expect(res.body.issues).toHaveProperty('price')
-expect(() => DishSchema.parse(res.body)).not.toThrow()
-
-// One test, many inputs
-it.each([['abc'], ['0'], ['99']])('returns 404 for id %s', async (id) => { /* ... */ })
-```
-
-## Handing in
-
-- [ ] All your tests are in the three files in `tests/`
-- [ ] `npm test` runs with no failures (after your H3 fixes)
-- [ ] Your README explains the bugs you found in H3
-- [ ] Push the project to GitHub and share the link
-
-You don't have to finish everything. Easy is the minimum; medium shows you've got it; hard is for those who want a challenge.
+## Medium (optional)
+
+Here you write tests for the frontend and the backend. They are optional, but a good habit to build.
+
+### Exercise 3: Unit tests for the profile UI
+
+These tests check your UI logic only. You don't need an Auth0 account or a running backend.
+
+This is a new repo, so you set up Vitest again, like last week.
+
+1. In the `client` folder, install the testing libraries:
+
+   ```bash
+   npm install -D vitest @testing-library/react @testing-library/jest-dom jsdom
+   ```
+
+2. Add a `test` part to your `vite.config.js`:
+
+   ```js
+   export default defineConfig({
+     plugins: [react()],
+     test: {
+       environment: "jsdom", // use the fake browser
+       globals: true, // clean the page after every test
+       setupFiles: "./src/setupTests.js",
+     },
+   });
+   ```
+
+3. Create `client/src/setupTests.js` with one line:
+
+   ```js
+   import "@testing-library/jest-dom/vitest";
+   ```
+
+4. Add `"test": "vitest"` to the `scripts` in `client/package.json`.
+
+5. Copy this into `client/src/components/Profile/Profile.test.jsx` and run `npm test`:
+
+   ```jsx
+   // Profile.test.jsx
+   import { render, screen } from "@testing-library/react";
+   import { describe, it, expect } from "vitest";
+
+   // A fake version of the Profile component.
+   // Now we can test the UI without real calls to the backend.
+   const FakeProfile = ({ user, loading }) => {
+     if (loading) return <p>Loading ...</p>;
+     if (!user) return <p>Not logged in.</p>;
+     return (
+       <div>
+         <h2>Hello {user.given_name || user.name}</h2>
+         {user.picture && (
+           <img
+             src={user.picture}
+             alt={user.name}
+             style={{ width: 80, borderRadius: "50%" }}
+           />
+         )}
+         <p>{user.email}</p>
+         <a href="http://localhost:3000/logout">Log out</a>
+         <button>Fetch secure data</button>
+       </div>
+     );
+   };
+
+   describe("Profile UI", () => {
+     // Test 1: shows a loading text while the data is on its way
+     it("shows a loading message while loading", () => {
+       render(<FakeProfile user={null} loading={true} />);
+       expect(screen.getByText("Loading ...")).toBeInTheDocument();
+     });
+
+     // Test 2: shows "Not logged in." when there is no user
+     it("shows not logged in when there is no user", () => {
+       render(<FakeProfile user={null} loading={false} />);
+       expect(screen.getByText("Not logged in.")).toBeInTheDocument();
+     });
+
+     // Test 3: shows given_name when it exists
+     it("shows the given name when logged in", () => {
+       const fakeUser = {
+         given_name: "Ada",
+         name: "Ada Lovelace",
+         email: "ada@test.com",
+         picture: null,
+       };
+       render(<FakeProfile user={fakeUser} loading={false} />);
+       expect(screen.getByText("Hello Ada")).toBeInTheDocument();
+     });
+
+     // Test 4: uses name when given_name is missing
+     it("falls back to name if given_name is missing", () => {
+       const fakeUser = {
+         given_name: null,
+         name: "Ada Lovelace",
+         email: "ada@test.com",
+         picture: null,
+       };
+       render(<FakeProfile user={fakeUser} loading={false} />);
+       expect(screen.getByText("Hello Ada Lovelace")).toBeInTheDocument();
+     });
+
+     // Test 5: shows the profile picture when there is one
+     it("shows the profile picture when logged in", () => {
+       const fakeUser = {
+         given_name: "Ada",
+         name: "Ada Lovelace",
+         email: "ada@test.com",
+         picture: "http://img.test/pic.jpg",
+       };
+       render(<FakeProfile user={fakeUser} loading={false} />);
+       const img = screen.getByRole("img");
+       expect(img).toHaveAttribute("src", "http://img.test/pic.jpg");
+     });
+
+     // Test 6: shows no picture when picture is null
+     it("does not show an image when there is no picture", () => {
+       const fakeUser = {
+         given_name: "Ada",
+         name: "Ada Lovelace",
+         email: "ada@test.com",
+         picture: null,
+       };
+       render(<FakeProfile user={fakeUser} loading={false} />);
+       expect(screen.queryByRole("img")).not.toBeInTheDocument();
+     });
+   });
+   ```
+
+6. All 6 tests should pass.
+
+**Question:** Test 4 checks what happens when `given_name` is missing. Why is it useful to test this "fallback"?
+
+### Exercise 4: Integration test for the backend
+
+This test checks your **Express backend**. Are routes blocked when nobody is logged in? Do they give data when someone is logged in?
+
+The real `requiresAuth()` needs a real Auth0 session, so we use a simple fake instead. A request with the header `x-test-user` counts as "logged in".
+
+1. In the `backend` folder, install Vitest:
+
+   ```bash
+   npm install -D vitest
+   ```
+
+2. Copy this into `backend/index.test.js` and run `npx vitest`. Vitest understands `import` in test files, so you don't need to change `package.json`.
+
+   ```js
+   // backend/index.test.js
+   import { describe, it, expect, beforeAll, afterAll } from "vitest";
+   import express from "express";
+   import { createServer } from "node:http";
+
+   // A fake requiresAuth(): block the request if there is no user,
+   // let it through if there is one.
+   // (The real requiresAuth() redirects to the login page instead of
+   // sending a 401. A 401 is simpler to test.)
+   const fakeRequiresAuth = (req, res, next) => {
+     if (!req.headers["x-test-user"]) {
+       return res.status(401).json({ error: "Not authenticated" });
+     }
+     req.oidc = { user: { name: "Ada", email: "ada@test.com" } };
+     next();
+   };
+
+   // A small test app, with the same routes as your real backend
+   const app = express();
+   app.use(express.json());
+
+   app.get("/profile", fakeRequiresAuth, (req, res) => {
+     res.json(req.oidc.user);
+   });
+
+   app.get("/secure-data", fakeRequiresAuth, (req, res) => {
+     res.json({ message: "This is protected data", user: req.oidc.user });
+   });
+
+   // Start the server before the tests, and shut it down after
+   let server;
+   let baseUrl;
+
+   beforeAll(async () => {
+     server = createServer(app);
+     // port 0 = pick any free port
+     await new Promise((resolve) => server.listen(0, resolve));
+     const { port } = server.address();
+     baseUrl = `http://localhost:${port}`;
+   });
+
+   afterAll(() => server.close());
+
+   describe("GET /profile", () => {
+     // Test 1: nobody logged in, so it should be blocked
+     it("returns 401 when the user is not logged in", async () => {
+       const res = await fetch(`${baseUrl}/profile`);
+       expect(res.status).toBe(401);
+     });
+
+     // Test 2: logged in, so it should return the user's data
+     it("returns user data when the user is logged in", async () => {
+       const res = await fetch(`${baseUrl}/profile`, {
+         headers: { "x-test-user": "true" },
+       });
+       const data = await res.json();
+       expect(res.status).toBe(200);
+       expect(data.email).toBe("ada@test.com");
+     });
+   });
+
+   describe("GET /secure-data", () => {
+     // Test 3: nobody logged in, so it should be blocked
+     it("returns 401 when the user is not logged in", async () => {
+       const res = await fetch(`${baseUrl}/secure-data`);
+       expect(res.status).toBe(401);
+     });
+
+     // Test 4: logged in, so it should return the protected data
+     it("returns protected data when the user is logged in", async () => {
+       const res = await fetch(`${baseUrl}/secure-data`, {
+         headers: { "x-test-user": "true" },
+       });
+       const data = await res.json();
+       expect(res.status).toBe(200);
+       expect(data.message).toMatch(/protected data/i);
+     });
+   });
+   ```
+
+3. All 4 tests should pass.
+
+**Question:** This test uses a fake `requiresAuth()`. What does the test prove about your app, and what does it **not** prove?
+
+---
+
+## Challenging (optional)
+
+Only try this when your Easy exercise works.
+
+### Exercise 5: Show the right links for the login state
+
+Right now the frontend always shows both the **Login** and **Logout** links, even when you are not logged in. Fix this, so the UI shows the real login state.
+
+1. Add a `/me` route to the backend. It returns the user when someone is logged in, and `null` when not:
+
+   ```js
+   app.get("/me", (req, res) => {
+     res.json(req.oidc.isAuthenticated() ? req.oidc.user : null);
+   });
+   ```
+
+2. In the frontend, call `/me` when the page loads (with `withCredentials: true`), and save the result in state.
+3. Use that state:
+   - Not logged in: show only the **Login** link.
+   - Logged in: show the user's name and the **Logout** link.
+
+> **Hint:** `/me` must **not** use `requiresAuth()`. It should also work for visitors who are not logged in. If `/me` still sends you to the login page, check that `auth({ authRequired: false, ... })` is set in `backend/index.js`.
+
+**Question:** In the Firebase homework, the frontend knew right away if the user was logged in, with `onAuthStateChanged`. Why do you need an extra `/me` call here? Answer in 2–3 sentences.
+
+---
+
+## Additional reading
+
+### Watch and read first
+
+- [Auth0 + Express tutorial](https://www.youtube.com/watch?v=G4wGxFOBovg): this week's video.
+- [Auth0 Express quickstart](https://auth0.com/docs/quickstart/webapp/express): the official guide for `express-openid-connect`.
+
+### Read for the exercises
+
+- [express-openid-connect on GitHub](https://github.com/auth0/express-openid-connect): `auth()`, `requiresAuth()` and `req.oidc`. Useful for Exercises 2 and 5.
+- [OpenID Connect standard claims](https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims): the list of user fields like `given_name` and `picture`. Useful for Exercise 1.
+- [Axios request config](https://axios-http.com/docs/req_config): what `withCredentials` does. Useful for Exercise 2.
+- [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/): `render`, `screen`, `getByRole` and `queryByRole`. Useful for Exercise 3.
+
+### Background
+
+- [MDN: CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS): why the browser needs extra settings to send cookies to another port.
+
+You don't have to finish everything. One Easy exercise is the minimum. The rest is for those who want to learn more. If you get stuck, write down what you tried and where it broke. An honest "I got stuck here" is worth more than a copied solution.
